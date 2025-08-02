@@ -13,21 +13,21 @@ class Group {
     required this.createdAt,
   });
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toMap() {
     return {
       'id': id,
       'name': name,
       'color': color.value,
-      'createdAt': createdAt.toIso8601String(),
+      'created_at': createdAt.millisecondsSinceEpoch,
     };
   }
 
-  factory Group.fromJson(Map<String, dynamic> json) {
+  factory Group.fromMap(Map<String, dynamic> map) {
     return Group(
-      id: json['id'],
-      name: json['name'],
-      color: Color(json['color']),
-      createdAt: DateTime.parse(json['createdAt']),
+      id: map['id'],
+      name: map['name'],
+      color: Color(map['color']),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at']),
     );
   }
 

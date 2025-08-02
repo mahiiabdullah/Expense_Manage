@@ -19,31 +19,31 @@ class Transaction {
     required this.createdAt,
   });
 
-  Map<String, dynamic> toJson() {
+  Map<String, dynamic> toMap() {
     return {
       'id': id,
-      'groupId': groupId,
+      'group_id': groupId,
       'type': type.name,
       'amount': amount,
       'category': category,
       'note': note,
-      'date': date.toIso8601String(),
-      'createdAt': createdAt.toIso8601String(),
+      'date': date.millisecondsSinceEpoch,
+      'created_at': createdAt.millisecondsSinceEpoch,
     };
   }
 
-  factory Transaction.fromJson(Map<String, dynamic> json) {
+  factory Transaction.fromMap(Map<String, dynamic> map) {
     return Transaction(
-      id: json['id'],
-      groupId: json['groupId'],
+      id: map['id'],
+      groupId: map['group_id'],
       type: TransactionType.values.firstWhere(
-        (e) => e.name == json['type'],
+        (e) => e.name == map['type'],
       ),
-      amount: json['amount'].toDouble(),
-      category: json['category'],
-      note: json['note'],
-      date: DateTime.parse(json['date']),
-      createdAt: DateTime.parse(json['createdAt']),
+      amount: map['amount'].toDouble(),
+      category: map['category'],
+      note: map['note'],
+      date: DateTime.fromMillisecondsSinceEpoch(map['date']),
+      createdAt: DateTime.fromMillisecondsSinceEpoch(map['created_at']),
     );
   }
 

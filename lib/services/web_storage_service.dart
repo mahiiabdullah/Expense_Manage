@@ -1,13 +1,13 @@
 import 'dart:convert';
 import 'dart:ui';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../models/transaction.dart';
+import '../models/transaction.dart' as models;
 import '../models/group.dart';
 import '../models/balance.dart';
 
-class StorageService {
-  static const String _transactionsKey = 'money-tracker-transactions';
-  static const String _groupsKey = 'money-tracker-groups';
+class WebStorageService {
+  static const String _transactionsKey = 'expense-tracker-transactions';
+  static const String _groupsKey = 'expense-tracker-groups';
 
   static final List<Group> _defaultGroups = [
     Group(
@@ -30,8 +30,8 @@ class StorageService {
     ),
   ];
 
-  // Transactions
-  static Future<List<Transaction>> getTransactions() async {
+  // Transaction methods
+  static Future<List<models.Transaction>> getTransactions() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final String? transactionsJson = prefs.getString(_transactionsKey);
@@ -40,34 +40,33 @@ class StorageService {
       
       final List<dynamic> transactionsList = json.decode(transactionsJson);
       return transactionsList
-          .map((json) => Transaction.fromJson(json))
+          .map((map) => models.Transaction.fromMap(map))
           .toList();
     } catch (e) {
-      print('Error loading transactions: $e');
       return [];
     }
   }
 
-  static Future<void> saveTransaction(Transaction transaction) async {
+  static Future<void> saveTransaction(models.Transaction transaction) async {
     try {
       final transactions = await getTransactions();
       transactions.add(transaction);
-      await _saveTransactions(transactions);
+      await _saveTransactionsList(transactions);
     } catch (e) {
-      print('Error saving transaction: $e');
+      rethrow;
     }
   }
 
-  static Future<void> updateTransaction(String id, Transaction transaction) async {
+  static Future<void> updateTransaction(models.Transaction transaction) async {
     try {
       final transactions = await getTransactions();
-      final index = transactions.indexWhere((t) => t.id == id);
+      final index = transactions.indexWhere((t) => t.id == transaction.id);
       if (index != -1) {
         transactions[index] = transaction;
-        await _saveTransactions(transactions);
+        await _saveTransactionsList(transactions);
       }
     } catch (e) {
-      print('Error updating transaction: $e');
+      rethrow;
     }
   }
 
@@ -75,36 +74,35 @@ class StorageService {
     try {
       final transactions = await getTransactions();
       transactions.removeWhere((t) => t.id == id);
-      await _saveTransactions(transactions);
+      await _saveTransactionsList(transactions);
     } catch (e) {
-      print('Error deleting transaction: $e');
+      rethrow;
     }
   }
 
-  static Future<void> _saveTransactions(List<Transaction> transactions) async {
+  static Future<void> _saveTransactionsList(List<models.Transaction> transactions) async {
     final prefs = await SharedPreferences.getInstance();
     final transactionsJson = json.encode(
-      transactions.map((t) => t.toJson()).toList(),
+      transactions.map((t) => t.toMap()).toList(),
     );
     await prefs.setString(_transactionsKey, transactionsJson);
   }
 
-  // Groups
+  // Group methods
   static Future<List<Group>> getGroups() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final String? groupsJson = prefs.getString(_groupsKey);
       
       if (groupsJson == null) {
-        // Initialize with default groups
-        await _saveGroups(_defaultGroups);
+        // Return default groups and save them
+        await _saveGroupsList(_defaultGroups);
         return _defaultGroups;
       }
       
       final List<dynamic> groupsList = json.decode(groupsJson);
-      return groupsList.map((json) => Group.fromJson(json)).toList();
+      return groupsList.map((map) => Group.fromMap(map)).toList();
     } catch (e) {
-      print('Error loading groups: $e');
       return _defaultGroups;
     }
   }
@@ -113,71 +111,92 @@ class StorageService {
     try {
       final groups = await getGroups();
       groups.add(group);
-      await _saveGroups(groups);
+      await _saveGroupsList(groups);
     } catch (e) {
-      print('Error saving group: $e');
+      rethrow;
     }
   }
 
-  static Future<void> updateGroup(String id, Group group) async {
+  static Future<void> updateGroup(Group group) async {
     try {
       final groups = await getGroups();
-      final index = groups.indexWhere((g) => g.id == id);
+      final index = groups.indexWhere((g) => g.id == group.id);
       if (index != -1) {
         groups[index] = group;
-        await _saveGroups(groups);
+        await _saveGroupsList(groups);
       }
     } catch (e) {
-      print('Error updating group: $e');
+      rethrow;
     }
   }
 
   static Future<void> deleteGroup(String id) async {
     try {
+      // First delete all transactions in this group
+      final transactions = await getTransactions();
+      final filteredTransactions = transactions.where((t) => t.groupId != id).toList();
+      await _saveTransactionsList(filteredTransactions);
+      
+      // Then delete the group
       final groups = await getGroups();
       groups.removeWhere((g) => g.id == id);
-      await _saveGroups(groups);
+      await _saveGroupsList(groups);
     } catch (e) {
-      print('Error deleting group: $e');
+      rethrow;
     }
   }
 
-  static Future<void> _saveGroups(List<Group> groups) async {
+  static Future<void> _saveGroupsList(List<Group> groups) async {
     final prefs = await SharedPreferences.getInstance();
-    final groupsJson = json.encode(groups.map((g) => g.toJson()).toList());
+    final groupsJson = json.encode(groups.map((g) => g.toMap()).toList());
     await prefs.setString(_groupsKey, groupsJson);
   }
 
-  // Balance calculations
+  static Future<void> clearAllData() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_transactionsKey);
+    await prefs.remove(_groupsKey);
+    await _saveGroupsList(_defaultGroups);
+  }
+
+  // Balance calculation methods
   static Future<Balance> calculateTotalBalance() async {
     final transactions = await getTransactions();
-    double income = 0;
-    double expense = 0;
+    double totalIncome = 0.0;
+    double totalExpenses = 0.0;
 
     for (final transaction in transactions) {
-      if (transaction.type == TransactionType.income) {
-        income += transaction.amount;
+      if (transaction.type == models.TransactionType.income) {
+        totalIncome += transaction.amount;
       } else {
-        expense += transaction.amount;
+        totalExpenses += transaction.amount;
       }
     }
 
-    return Balance(income: income, expense: expense);
+    return Balance(
+      income: totalIncome,
+      expense: totalExpenses,
+    );
   }
 
   static Future<Balance> calculateGroupBalance(String groupId) async {
     final transactions = await getTransactions();
-    double income = 0;
-    double expense = 0;
+    final groupTransactions = transactions.where((t) => t.groupId == groupId).toList();
+    
+    double totalIncome = 0.0;
+    double totalExpenses = 0.0;
 
-    for (final transaction in transactions.where((t) => t.groupId == groupId)) {
-      if (transaction.type == TransactionType.income) {
-        income += transaction.amount;
+    for (final transaction in groupTransactions) {
+      if (transaction.type == models.TransactionType.income) {
+        totalIncome += transaction.amount;
       } else {
-        expense += transaction.amount;
+        totalExpenses += transaction.amount;
       }
     }
 
-    return Balance(income: income, expense: expense);
+    return Balance(
+      income: totalIncome,
+      expense: totalExpenses,
+    );
   }
 }

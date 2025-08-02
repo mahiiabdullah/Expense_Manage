@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/transaction.dart';
 import '../models/group.dart';
 import '../models/balance.dart';
-import '../services/storage_service.dart';
+import '../services/storage_repository.dart';
 
 class ExpenseProvider extends ChangeNotifier {
   List<Transaction> _transactions = [];
@@ -26,11 +26,11 @@ class ExpenseProvider extends ChangeNotifier {
     notifyListeners();
 
     try {
-      _transactions = await StorageService.getTransactions();
-      _groups = await StorageService.getGroups();
-      _totalBalance = await StorageService.calculateTotalBalance();
+      _transactions = await StorageRepository.getTransactions();
+      _groups = await StorageRepository.getGroups();
+      _totalBalance = await StorageRepository.calculateTotalBalance();
     } catch (e) {
-      print('Error loading data: $e');
+      // Handle error silently in production
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -38,37 +38,41 @@ class ExpenseProvider extends ChangeNotifier {
   }
 
   Future<void> addTransaction(Transaction transaction) async {
-    await StorageService.saveTransaction(transaction);
+    await StorageRepository.saveTransaction(transaction);
     await loadData();
   }
 
   Future<void> updateTransaction(String id, Transaction transaction) async {
-    await StorageService.updateTransaction(id, transaction);
+    await StorageRepository.updateTransaction(transaction);
     await loadData();
   }
 
   Future<void> deleteTransaction(String id) async {
-    await StorageService.deleteTransaction(id);
+    await StorageRepository.deleteTransaction(id);
     await loadData();
   }
 
   Future<void> addGroup(Group group) async {
-    await StorageService.saveGroup(group);
-    await loadData();
+    try {
+      await StorageRepository.saveGroup(group);
+      await loadData();
+    } catch (e) {
+      rethrow;
+    }
   }
 
   Future<void> updateGroup(String id, Group group) async {
-    await StorageService.updateGroup(id, group);
+    await StorageRepository.updateGroup(group);
     await loadData();
   }
 
   Future<void> deleteGroup(String id) async {
-    await StorageService.deleteGroup(id);
+    await StorageRepository.deleteGroup(id);
     await loadData();
   }
 
   Future<Balance> getGroupBalance(String groupId) async {
-    return await StorageService.calculateGroupBalance(groupId);
+    return await StorageRepository.calculateGroupBalance(groupId);
   }
 
   String getGroupName(String groupId) {

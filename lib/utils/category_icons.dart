@@ -176,7 +176,7 @@ class CategoryIcons {
       // Shopping - Pink tones
       'shopping': const Color(0xFFEC4899),
       'clothes': const Color(0xFFDB2777),
-      'electronics': const Color(0xBE185D),
+      'electronics': const Color(0xFFBE185D),
       
       // Health - Red tones
       'health': const Color(0xFFEF4444),

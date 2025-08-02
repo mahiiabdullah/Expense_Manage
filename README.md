@@ -1,6 +1,6 @@
 # Expense Tracker Flutter App
 
-A complete Flutter expense tracking application converted from the React/TypeScript version.
+A complete Flutter expense tracking application with modern UI and comprehensive features.
 
 ## Features
 
@@ -8,9 +8,13 @@ A complete Flutter expense tracking application converted from the React/TypeScr
 - ✅ **Add Transactions**: Easy form to add income/expense transactions  
 - ✅ **Transaction Management**: View, edit, and delete transactions
 - ✅ **Group Management**: Organize transactions into customizable groups
-- ✅ **Local Storage**: Data persisted using SharedPreferences
+- ✅ **Local Storage**: Data persisted using SQLite database
 - ✅ **Modern UI**: Material Design 3 with light/dark theme support
 - ✅ **Navigation**: Bottom navigation with proper routing
+- ✅ **Charts & Analytics**: Interactive charts for expense visualization
+- ✅ **Category Icons**: Smart category-specific icons and suggestions
+- ✅ **Advanced Sorting**: Multi-criteria sorting and filtering
+- ✅ **Swipe Gestures**: Intuitive swipe-to-delete functionality
 
 ## Architecture
 
@@ -38,7 +42,7 @@ lib/
 │   ├── groups_screen.dart          # Group management
 │   └── reports_screen.dart         # Reports (placeholder)
 ├── services/                # Business logic
-│   └── storage_service.dart # Local storage operations
+│   └── database_service.dart # SQLite database operations
 ├── theme/                   # App theming
 │   └── app_theme.dart      # Theme configuration
 ├── utils/                   # Utilities
@@ -97,19 +101,19 @@ lib/
 - Group-based transaction filtering
 
 ### Data Persistence
-- All data stored locally using SharedPreferences
+- All data stored locally using SQLite database
 - Automatic state restoration on app restart
 - No internet connection required
 
-## Conversion from React
+## Development
 
-This Flutter app is a complete conversion of the original React/TypeScript expense tracker, maintaining all core functionality while adapting to Flutter's widget-based architecture and Dart language features.
+This Flutter app is built with modern Flutter architecture patterns, utilizing Provider for state management and following Material Design 3 guidelines for a consistent user experience.
 
 ## Future Enhancements
 
-- [ ] Charts and analytics in Reports section
-- [ ] Export data functionality
-- [ ] Categories management
+- [ ] Data export functionality
+- [ ] Category management improvements
+- [ ] Multi-currency support
 - [ ] Recurring transactions
 - [ ] Backup/restore functionality
 - [ ] Multi-currency support

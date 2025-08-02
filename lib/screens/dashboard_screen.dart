@@ -7,6 +7,8 @@ import '../widgets/animated_widgets.dart';
 import '../widgets/custom_cards.dart';
 import '../widgets/empty_states.dart';
 import '../providers/expense_provider.dart';
+import '../services/auth_service.dart';
+import '../services/theme_service.dart';
 import '../models/transaction.dart';
 import '../models/balance.dart';
 import '../theme/app_theme.dart';
@@ -43,6 +45,79 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return AppLayout(
           title: 'Dashboard',
           currentPath: '/',
+          actions: [
+            Consumer<ThemeService>(
+              builder: (context, themeService, child) {
+                return IconButton(
+                  icon: Icon(themeService.themeModeIcon),
+                  onPressed: () => themeService.toggleTheme(),
+                  tooltip: 'Theme: ${themeService.themeModeDisplayName}',
+                );
+              },
+            ),
+            Consumer<AuthService>(
+              builder: (context, authService, child) {
+                return PopupMenuButton<String>(
+                  icon: const Icon(Icons.account_circle),
+                  onSelected: (value) {
+                    if (value == 'logout') {
+                      _handleLogout(context);
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    PopupMenuItem<String>(
+                      enabled: false,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            authService.displayName,
+                            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          if (authService.userEmail != null)
+                            Text(
+                              authService.userEmail!,
+                              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                color: Theme.of(context).textTheme.bodySmall?.color?.withOpacity(0.7),
+                              ),
+                            ),
+                          if (authService.isDemoMode)
+                            Container(
+                              margin: const EdgeInsets.only(top: 4),
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: Theme.of(context).primaryColor.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Demo Mode',
+                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: Theme.of(context).primaryColor,
+                                  fontSize: 10,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const PopupMenuDivider(),
+                    const PopupMenuItem<String>(
+                      value: 'logout',
+                      child: Row(
+                        children: [
+                          Icon(Icons.logout),
+                          SizedBox(width: 8),
+                          Text('Logout'),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
           child: RefreshIndicator(
             onRefresh: () => provider.loadData(),
             child: SingleChildScrollView(
@@ -447,5 +522,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ],
       ),
     );
+  }
+
+  void _handleLogout(BuildContext context) async {
+    final shouldLogout = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Logout'),
+        content: const Text('Are you sure you want to logout?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Logout'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldLogout == true && mounted) {
+      final authService = Provider.of<AuthService>(context, listen: false);
+      await authService.logout();
+      if (mounted) {
+        context.go('/login');
+      }
+    }
   }
 }

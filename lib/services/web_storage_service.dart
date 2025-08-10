@@ -1,9 +1,11 @@
 import 'dart:convert';
 import 'dart:ui';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/foundation.dart';
 import '../models/transaction.dart' as models;
 import '../models/group.dart';
 import '../models/balance.dart';
+import '../utils/error_handler.dart';
 
 class WebStorageService {
   static const String _transactionsKey = 'expense-tracker-transactions';
@@ -43,7 +45,14 @@ class WebStorageService {
           .map((map) => models.Transaction.fromMap(map))
           .toList();
     } catch (e) {
-      return [];
+      if (kDebugMode) {
+        debugPrint('Error loading transactions from web storage: $e');
+      }
+      throw AppError(
+        message: 'Failed to load transactions from storage',
+        type: ErrorType.storage,
+        originalError: e,
+      );
     }
   }
 

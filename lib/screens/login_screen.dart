@@ -3,8 +3,9 @@ import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import '../services/auth_service.dart';
 import '../services/theme_service.dart';
-import '../widgets/animated_widgets.dart';
 import '../theme/app_theme.dart';
+import '../utils/error_handler.dart';
+import '../utils/responsive_helper.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -14,7 +15,7 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, ErrorHandlerMixin {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -88,7 +89,7 @@ class _LoginScreenState extends State<LoginScreen>
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
+              padding: ResponsiveHelper.getResponsivePadding(context),
               child: FadeTransition(
                 opacity: _fadeAnimation,
                 child: SlideTransition(
@@ -100,8 +101,8 @@ class _LoginScreenState extends State<LoginScreen>
                       borderRadius: BorderRadius.circular(24),
                     ),
                     child: Container(
-                      constraints: const BoxConstraints(maxWidth: 400),
-                      padding: const EdgeInsets.all(32.0),
+                      constraints: ResponsiveHelper.getCardConstraints(context),
+                      padding: ResponsiveHelper.getResponsivePadding(context),
                       child: Form(
                         key: _formKey,
                         child: Column(
@@ -475,11 +476,13 @@ class _LoginScreenState extends State<LoginScreen>
   }
 
   void _handleLogin() async {
-    if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isLoading = true;
-      });
+    if (!_formKey.currentState!.validate()) return;
 
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
       final authService = Provider.of<AuthService>(context, listen: false);
       final success = await authService.login(
         _emailController.text.trim(),
@@ -487,21 +490,43 @@ class _LoginScreenState extends State<LoginScreen>
         rememberMe: _rememberMe,
       );
 
-      setState(() {
-        _isLoading = false;
-      });
-
       if (mounted) {
         if (success) {
+          showSuccess('Login successful!');
           context.go('/');
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Login failed. Please check your credentials.'),
-              backgroundColor: Colors.red,
-            ),
-          );
+          // Handle auth service error
+          if (authService.lastError != null) {
+            handleError(
+              authService.lastError!,
+              showSnackBar: true,
+              showDialog: false,
+            );
+          } else {
+            handleError(
+              'Login failed. Please check your credentials.',
+              errorType: ErrorType.authentication,
+              showSnackBar: true,
+              showDialog: false,
+            );
+          }
         }
+      }
+    } catch (e) {
+      if (mounted) {
+        handleError(
+          e,
+          customMessage: 'An unexpected error occurred during login',
+          errorType: ErrorType.authentication,
+          showSnackBar: true,
+          showDialog: false,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
       }
     }
   }
@@ -511,15 +536,38 @@ class _LoginScreenState extends State<LoginScreen>
       _isLoading = true;
     });
 
-    final authService = Provider.of<AuthService>(context, listen: false);
-    await authService.loginDemo();
+    try {
+      final authService = Provider.of<AuthService>(context, listen: false);
+      await authService.loginDemo();
 
-    setState(() {
-      _isLoading = false;
-    });
-
-    if (mounted) {
-      context.go('/');
+      if (mounted) {
+        if (authService.lastError != null) {
+          handleError(
+            authService.lastError!,
+            showSnackBar: true,
+            showDialog: false,
+          );
+        } else {
+          showSuccess('Demo mode started!');
+          context.go('/');
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        handleError(
+          e,
+          customMessage: 'Failed to start demo mode',
+          errorType: ErrorType.general,
+          showSnackBar: true,
+          showDialog: false,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 

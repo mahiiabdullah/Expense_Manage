@@ -9,6 +9,7 @@ import '../providers/expense_provider.dart';
 import '../models/transaction.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_utils.dart';
+import '../utils/responsive_helper.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});

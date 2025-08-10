@@ -12,6 +12,7 @@ import '../models/transaction.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_utils.dart';
 import '../utils/category_icons.dart';
+import '../utils/responsive_helper.dart';
 
 class TransactionsScreen extends StatefulWidget {
   const TransactionsScreen({super.key});
@@ -325,6 +326,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                           fontWeight: FontWeight.w600,
                           fontSize: 16,
                         ),
+                        overflow: TextOverflow.ellipsis,
+                        maxLines: 1,
                       ),
                       const SizedBox(height: 4),
                       Row(
@@ -345,6 +348,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 fontSize: 13,
                                 color: Colors.grey.shade600,
                               ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
                             ),
                           ],
                           if (transaction.category != null && group != null) ...[
@@ -364,6 +369,8 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                                 fontSize: 13,
                                 color: Colors.grey.shade600,
                               ),
+                              overflow: TextOverflow.ellipsis,
+                              maxLines: 1,
                             ),
                         ],
                       ),
@@ -452,7 +459,11 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
             ),
           ),
           Expanded(
-            child: Text(value),
+            child: Text(
+              value,
+              overflow: TextOverflow.ellipsis,
+              maxLines: 2,
+            ),
           ),
         ],
       ),

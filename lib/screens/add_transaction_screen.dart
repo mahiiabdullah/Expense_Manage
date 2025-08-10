@@ -9,6 +9,8 @@ import '../providers/expense_provider.dart';
 import '../models/transaction.dart';
 import '../models/group.dart';
 import '../theme/app_theme.dart';
+import '../utils/error_handler.dart';
+import '../utils/responsive_helper.dart';
 import '../utils/app_utils.dart';
 import '../utils/category_icons.dart';
 
@@ -20,7 +22,7 @@ class AddTransactionScreen extends StatefulWidget {
 }
 
 class _AddTransactionScreenState extends State<AddTransactionScreen>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, ErrorHandlerMixin {
   final _formKey = GlobalKey<FormState>();
   final _amountController = TextEditingController();
   final _noteController = TextEditingController();
@@ -531,7 +533,7 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
             onTap: _selectDate,
             borderRadius: BorderRadius.circular(12),
             child: Container(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              padding: ResponsiveHelper.getResponsivePadding(context).copyWith(top: 16, bottom: 16),
               decoration: BoxDecoration(
                 border: Border.all(
                   color: Theme.of(context).dividerColor,
@@ -652,21 +654,47 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
   Future<void> _submitTransaction(ExpenseProvider provider) async {
     if (!_formKey.currentState!.validate()) return;
 
+    // Validate group selection
+    if (_selectedGroupId == null) {
+      handleError(
+        'Please select a group for this transaction',
+        errorType: ErrorType.validation,
+        showSnackBar: true,
+        showDialog: false,
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
     
     // Start submit animation
     _submitController.forward();
 
     try {
+      // Additional validation
+      final amountText = _amountController.text.trim();
+      if (amountText.isEmpty) {
+        throw Exception('Amount is required');
+      }
+
+      final amount = double.tryParse(amountText);
+      if (amount == null || amount <= 0) {
+        throw Exception('Please enter a valid amount greater than 0');
+      }
+
+      if (amount > 1000000) {
+        throw Exception('Amount cannot exceed \$1,000,000');
+      }
+
       final transaction = Transaction(
         id: const Uuid().v4(),
-        amount: double.parse(_amountController.text),
+        amount: amount,
         note: _noteController.text.isNotEmpty 
-            ? _noteController.text 
+            ? _noteController.text.trim()
             : null,
         type: _selectedType,
         category: _categoryController.text.isNotEmpty
-            ? _categoryController.text
+            ? _categoryController.text.trim()
             : null,
         groupId: _selectedGroupId!,
         date: _selectedDate,
@@ -676,24 +704,43 @@ class _AddTransactionScreenState extends State<AddTransactionScreen>
       await provider.addTransaction(transaction);
       
       // Show success animation then navigate
-      await Future.delayed(Duration(milliseconds: 500));
+      await Future.delayed(const Duration(milliseconds: 500));
       
       if (mounted) {
+        showSuccess('Transaction added successfully!');
         context.go('/');
       }
     } catch (e) {
+      _submitController.reset();
+      
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error adding transaction: $e'),
-            backgroundColor: AppTheme.expenseColor,
-          ),
-        );
+        if (e.toString().contains('Exception:')) {
+          // These are our custom validation errors
+          handleError(
+            e.toString().replaceAll('Exception: ', ''),
+            errorType: ErrorType.validation,
+            showSnackBar: true,
+            showDialog: false,
+          );
+        } else if (provider.lastError != null) {
+          // Error from provider
+          handleError(
+            provider.lastError!,
+            showDialog: true,
+          );
+        } else {
+          // Unknown error
+          handleError(
+            e,
+            customMessage: 'Failed to add transaction. Please try again.',
+            errorType: ErrorType.general,
+            showDialog: true,
+          );
+        }
       }
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
-        _submitController.reset();
       }
     }
   }

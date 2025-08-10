@@ -13,6 +13,7 @@ import '../models/transaction.dart';
 import '../models/balance.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_utils.dart';
+import '../utils/error_handler.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -21,13 +22,38 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
-class _DashboardScreenState extends State<DashboardScreen> {
+class _DashboardScreenState extends State<DashboardScreen> with ErrorHandlerMixin {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<ExpenseProvider>().loadData();
+      _loadDashboardData();
     });
+  }
+
+  Future<void> _loadDashboardData() async {
+    try {
+      final provider = context.read<ExpenseProvider>();
+      await provider.loadData();
+      
+      if (mounted && provider.lastError != null) {
+        handleError(
+          provider.lastError!,
+          showSnackBar: true,
+          showDialog: false,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        handleError(
+          e,
+          customMessage: 'Failed to load dashboard data',
+          errorType: ErrorType.database,
+          showSnackBar: true,
+          showDialog: false,
+        );
+      }
+    }
   }
 
   @override
@@ -119,7 +145,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
           child: RefreshIndicator(
-            onRefresh: () => provider.loadData(),
+            onRefresh: () async {
+              try {
+                await provider.loadData();
+                if (mounted && provider.lastError != null) {
+                  handleError(
+                    provider.lastError!,
+                    showSnackBar: true,
+                    showDialog: false,
+                  );
+                } else if (mounted) {
+                  showSuccess('Data refreshed successfully');
+                }
+              } catch (e) {
+                if (mounted) {
+                  handleError(
+                    e,
+                    customMessage: 'Failed to refresh data',
+                    errorType: ErrorType.database,
+                    showSnackBar: true,
+                    showDialog: false,
+                  );
+                }
+              }
+            },
             child: SingleChildScrollView(
               physics: const AlwaysScrollableScrollPhysics(),
               child: Column(
@@ -409,10 +458,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const Icon(LucideIcons.clock, size: 20),
                     const SizedBox(width: 8),
@@ -474,7 +526,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -493,7 +548,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
                     Text(
                       provider.getGroupName(transaction.groupId),
                       style: Theme.of(context).textTheme.bodySmall,
@@ -504,6 +558,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 Text(
                   transaction.note ?? transaction.category ?? 'Transaction',
                   style: Theme.of(context).textTheme.titleSmall,
+                  overflow: TextOverflow.ellipsis,
+                  maxLines: 2,
                 ),
                 Text(
                   AppUtils.formatDate(transaction.date),
@@ -525,29 +581,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _handleLogout(BuildContext context) async {
-    final shouldLogout = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Logout'),
-        content: const Text('Are you sure you want to logout?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
-    );
+    try {
+      final shouldLogout = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Logout'),
+          content: const Text('Are you sure you want to logout?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('Logout'),
+            ),
+          ],
+        ),
+      );
 
-    if (shouldLogout == true && mounted) {
-      final authService = Provider.of<AuthService>(context, listen: false);
-      await authService.logout();
+      if (shouldLogout == true && mounted) {
+        final authService = Provider.of<AuthService>(context, listen: false);
+        await authService.logout();
+        
+        if (mounted) {
+          if (authService.lastError != null) {
+            handleError(
+              authService.lastError!,
+              showSnackBar: true,
+              showDialog: false,
+            );
+          } else {
+            showSuccess('Logged out successfully');
+          }
+          context.go('/login');
+        }
+      }
+    } catch (e) {
       if (mounted) {
-        context.go('/login');
+        handleError(
+          e,
+          customMessage: 'An error occurred during logout',
+          errorType: ErrorType.general,
+          showSnackBar: true,
+          showDialog: false,
+        );
       }
     }
   }

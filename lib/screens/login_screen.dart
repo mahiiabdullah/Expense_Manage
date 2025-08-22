@@ -444,7 +444,7 @@ class _LoginScreenState extends State<LoginScreen>
             ),
             TextButton(
               onPressed: () {
-                _showSignUpDialog();
+                context.go('/register');
               },
               child: Text(
                 'Sign Up',
@@ -602,34 +602,4 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  void _showSignUpDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(
-          'Sign Up',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-        ),
-        content: Text(
-          'Sign up functionality would be implemented here. For demo purposes, you can use the demo mode to explore the app.',
-          style: TextStyle(
-            color: Theme.of(context).colorScheme.onSurface.withOpacity(0.8),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(
-              'OK',
-              style: TextStyle(
-                color: Theme.of(context).primaryColor,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }

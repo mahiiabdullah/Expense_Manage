@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
 import 'providers/expense_provider.dart';
+import 'providers/group_provider.dart';
 import 'services/auth_service.dart';
 import 'services/theme_service.dart';
 import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/add_transaction_screen.dart';
 import 'screens/transactions_screen.dart';
 import 'screens/reports_screen.dart';
 import 'screens/groups_screen.dart';
+import 'screens/profile_screen.dart';
+import 'screens/group_dashboard_screen.dart';
+import 'screens/group_detail_screen.dart';
+import 'screens/group_add_expense_screen.dart';
 import 'theme/app_theme.dart';
 
 void main() {
@@ -26,6 +32,7 @@ class MyApp extends StatelessWidget {
         ChangeNotifierProvider(create: (context) => ThemeService()),
         ChangeNotifierProvider(create: (context) => AuthService()),
         ChangeNotifierProvider(create: (context) => ExpenseProvider()),
+        ChangeNotifierProvider(create: (context) => GroupProvider()),
       ],
       child: Consumer2<AuthService, ThemeService>(
         builder: (context, authService, themeService, child) {
@@ -62,15 +69,16 @@ GoRouter _buildRouter(AuthService authService) {
       final isLoading = authService.isLoading;
       final isLoggedIn = authService.isLoggedIn;
       final isLoginPage = state.matchedLocation == '/login';
+      final isRegisterPage = state.matchedLocation == '/register';
 
       // Show loading while checking auth state
       if (isLoading) return null;
 
-      // Redirect to login if not logged in and not already on login page
-      if (!isLoggedIn && !isLoginPage) return '/login';
+      // Redirect to login if not logged in and not on login/register pages
+      if (!isLoggedIn && !isLoginPage && !isRegisterPage) return '/login';
 
-      // Redirect to dashboard if logged in and on login page
-      if (isLoggedIn && isLoginPage) return '/';
+      // Redirect to dashboard if logged in and on auth pages
+      if (isLoggedIn && (isLoginPage || isRegisterPage)) return '/';
 
       return null;
     },
@@ -78,6 +86,10 @@ GoRouter _buildRouter(AuthService authService) {
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/register',
+        builder: (context, state) => const RegisterScreen(),
       ),
       GoRoute(
         path: '/',
@@ -98,6 +110,26 @@ GoRouter _buildRouter(AuthService authService) {
       GoRoute(
         path: '/groups',
         builder: (context, state) => const GroupsScreen(),
+      ),
+      GoRoute(
+        path: '/group-dashboard',
+        builder: (context, state) => const GroupDashboardScreen(),
+      ),
+      GoRoute(
+        path: '/group-detail/:groupId',
+        builder: (context, state) => GroupDetailScreen(
+          groupId: state.pathParameters['groupId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/group-add-expense/:groupId',
+        builder: (context, state) => GroupAddExpenseScreen(
+          groupId: state.pathParameters['groupId']!,
+        ),
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) => const ProfileScreen(),
       ),
     ],
   );

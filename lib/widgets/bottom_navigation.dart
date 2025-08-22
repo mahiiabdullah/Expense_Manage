@@ -72,6 +72,7 @@ class BottomNavigation extends StatelessWidget {
       case '/reports':
         return 3;
       case '/groups':
+      case '/group-dashboard':
         return 4;
       default:
         return 0;
@@ -93,7 +94,7 @@ class BottomNavigation extends StatelessWidget {
         context.go('/reports');
         break;
       case 4:
-        context.go('/groups');
+        context.go('/group-dashboard');
         break;
     }
   }

@@ -86,7 +86,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Widget _buildGroupHeader(ExpenseGroup group, GroupProvider groupProvider) {
-    final balance = groupProvider.getCurrentUserBalance(group.id);
+    final balance = groupProvider.getCurrentUserBalanceObject(group.id);
     
     return NeumorphicCard(
       child: Padding(
@@ -487,8 +487,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             onPressed: () async {
               Navigator.of(context).pop();
               await groupProvider.removeMemberFromGroup(
-                groupId: widget.groupId,
-                memberUserId: member.userId,
+                widget.groupId,
+                member.userId,
               );
             },
             child: const Text('Remove', style: TextStyle(color: Colors.red)),
@@ -567,8 +567,8 @@ class _AddMemberDialogState extends State<_AddMemberDialog> {
               final groupProvider = context.read<GroupProvider>();
               
               await groupProvider.addMemberToGroup(
-                groupId: widget.group.id,
-                email: _emailController.text.trim(),
+                widget.group.id,
+                _emailController.text.trim(),
                 name: _nameController.text.trim(),
               );
               

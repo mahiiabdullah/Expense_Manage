@@ -56,20 +56,27 @@ class _GroupAddExpenseScreenState extends State<GroupAddExpenseScreen> {
     _setupSmartDefaults();
   }
 
-  void _loadSmartSuggestions() {
+  void _loadSmartSuggestions() async {
+    final titleSuggestions = await _smartSuggestionsService.getSmartTitleSuggestions(_selectedCategory, '');
+    final descriptionSuggestions = _smartSuggestionsService.getPopularDescriptions(_selectedCategory);
+    final smartAmountRange = _smartSuggestionsService.getAmountRange(_selectedCategory);
+    
     setState(() {
-      _titleSuggestions = _smartSuggestionsService.getSmartTitleSuggestions(_selectedCategory, '');
-      _descriptionSuggestions = _smartSuggestionsService.getPopularDescriptions(_selectedCategory);
-      _smartAmountRange = _smartSuggestionsService.getAmountRange(_selectedCategory);
+      _titleSuggestions = titleSuggestions;
+      _descriptionSuggestions = descriptionSuggestions;
+      _smartAmountRange = smartAmountRange;
     });
   }
 
-  void _onTitleChanged() {
+  void _onTitleChanged() async {
     final text = _titleController.text;
     if (text.isNotEmpty) {
+      final titleSuggestions = await _smartSuggestionsService.getSmartTitleSuggestions(_selectedCategory, text);
+      final selectedType = _smartSuggestionsService.getSuggestedType(_selectedCategory, text);
+      
       setState(() {
-        _titleSuggestions = _smartSuggestionsService.getSmartTitleSuggestions(_selectedCategory, text);
-        _selectedType = _smartSuggestionsService.getSuggestedType(_selectedCategory, text);
+        _titleSuggestions = titleSuggestions;
+        _selectedType = selectedType;
       });
     }
   }
@@ -343,12 +350,12 @@ class _GroupAddExpenseScreenState extends State<GroupAddExpenseScreen> {
                       suggestion,
                       style: const TextStyle(fontSize: 11),
                     ),
-                    onPressed: () {
+                    onPressed: () async {
                       _titleController.text = suggestion;
                       _onTitleChanged();
                       
                       // Auto-fill description if available
-                      final templates = _smartSuggestionsService.getTemplatesForCategory(_selectedCategory);
+                      final templates = await _smartSuggestionsService.getTemplatesForCategory(_selectedCategory);
                       final template = templates.firstWhere(
                         (t) => t.title == suggestion,
                         orElse: () => templates.first,
@@ -468,8 +475,6 @@ class _GroupAddExpenseScreenState extends State<GroupAddExpenseScreen> {
               runSpacing: 8,
               children: _categories.map((category) {
                 final isSelected = _selectedCategory == category;
-                final templates = _smartSuggestionsService.getTemplatesForCategory(category);
-                final hasTemplates = templates.isNotEmpty;
                 
                 return InkWell(
                   onTap: () {
@@ -491,14 +496,12 @@ class _GroupAddExpenseScreenState extends State<GroupAddExpenseScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        if (hasTemplates) ...[
-                          Icon(
-                            LucideIcons.lightbulb,
-                            size: 14,
-                            color: isSelected ? Colors.white : AppTheme.primaryGradientStart,
-                          ),
-                          const SizedBox(width: 4),
-                        ],
+                        Icon(
+                          LucideIcons.lightbulb,
+                          size: 14,
+                          color: isSelected ? Colors.white : AppTheme.primaryGradientStart,
+                        ),
+                        const SizedBox(width: 4),
                         Text(
                           category,
                           style: TextStyle(

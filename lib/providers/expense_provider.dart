@@ -2,10 +2,13 @@ import 'package:flutter/material.dart';
 import '../models/transaction.dart';
 import '../models/group.dart';
 import '../models/balance.dart';
-import '../services/storage_repository.dart';
+import '../models/expense_group.dart';
+import '../services/supabase_service.dart';
 import '../utils/error_handler.dart';
 
 class ExpenseProvider extends ChangeNotifier {
+  final SupabaseService _supabaseService = SupabaseService();
+  
   List<Transaction> _transactions = [];
   List<Group> _groups = [];
   Balance _totalBalance = Balance.zero();
@@ -40,17 +43,19 @@ class ExpenseProvider extends ChangeNotifier {
         _lastError = null;
         notifyListeners();
 
-        final futures = [
-          StorageRepository.getTransactions(),
-          StorageRepository.getGroups(),
-          StorageRepository.calculateTotalBalance(),
-        ];
-
-        final results = await Future.wait(futures);
+        // Get user's groups
+        final groupsData = await _supabaseService.getUserGroups();
+        _groups = groupsData.map((data) => _mapToGroup(data)).toList();
         
-        _transactions = results[0] as List<Transaction>;
-        _groups = results[1] as List<Group>;
-        _totalBalance = results[2] as Balance;
+        // Get all expenses from all groups
+        _transactions.clear();
+        for (final group in _groups) {
+          final expensesData = await _supabaseService.getGroupExpenses(group.id);
+          final groupExpenses = expensesData.map((data) => _mapToTransaction(data, group.id)).toList();
+          _transactions.addAll(groupExpenses);
+        }
+        
+        _totalBalance = _calculateTotalBalance(_transactions);
       },
       successMessage: 'Data loaded successfully',
       errorMessage: 'Failed to load expense data',
@@ -62,7 +67,15 @@ class ExpenseProvider extends ChangeNotifier {
     await _executeWithErrorHandling(
       'addTransaction',
       () async {
-        await StorageRepository.saveTransaction(transaction);
+        await _supabaseService.addExpense(
+          groupId: transaction.groupId,
+          title: transaction.note ?? 'Expense',
+          description: transaction.note,
+          amount: transaction.amount,
+          category: transaction.category ?? 'Other',
+          type: transaction.type == TransactionType.expense ? ExpenseType.shared : ExpenseType.personal,
+          splits: [], // Default to empty splits for now
+        );
         await loadData();
       },
       successMessage: 'Transaction added successfully',
@@ -75,8 +88,9 @@ class ExpenseProvider extends ChangeNotifier {
     await _executeWithErrorHandling(
       'updateTransaction',
       () async {
-        await StorageRepository.updateTransaction(transaction);
-        await loadData();
+        // Note: SupabaseService doesn't have updateExpense method yet
+        // You'll need to add it to SupabaseService
+        throw UnsupportedError('Update transaction not yet implemented');
       },
       successMessage: 'Transaction updated successfully',
       errorMessage: 'Failed to update transaction',
@@ -88,8 +102,9 @@ class ExpenseProvider extends ChangeNotifier {
     await _executeWithErrorHandling(
       'deleteTransaction',
       () async {
-        await StorageRepository.deleteTransaction(id);
-        await loadData();
+        // Note: SupabaseService doesn't have deleteExpense method yet
+        // You'll need to add it to SupabaseService
+        throw UnsupportedError('Delete transaction not yet implemented');
       },
       successMessage: 'Transaction deleted successfully',
       errorMessage: 'Failed to delete transaction',
@@ -101,7 +116,11 @@ class ExpenseProvider extends ChangeNotifier {
     await _executeWithErrorHandling(
       'addGroup',
       () async {
-        await StorageRepository.saveGroup(group);
+        await _supabaseService.createGroup(
+          name: group.name,
+          description: '',
+          color: group.color.value.toRadixString(16),
+        );
         await loadData();
       },
       successMessage: 'Group added successfully',
@@ -114,8 +133,9 @@ class ExpenseProvider extends ChangeNotifier {
     await _executeWithErrorHandling(
       'updateGroup',
       () async {
-        await StorageRepository.updateGroup(group);
-        await loadData();
+        // Note: SupabaseService doesn't have updateGroup method yet
+        // You'll need to add it to SupabaseService
+        throw UnsupportedError('Update group not yet implemented');
       },
       successMessage: 'Group updated successfully',
       errorMessage: 'Failed to update group',
@@ -127,8 +147,9 @@ class ExpenseProvider extends ChangeNotifier {
     await _executeWithErrorHandling(
       'deleteGroup',
       () async {
-        await StorageRepository.deleteGroup(id);
-        await loadData();
+        // Note: SupabaseService doesn't have deleteGroup method yet
+        // You'll need to add it to SupabaseService
+        throw UnsupportedError('Delete group not yet implemented');
       },
       successMessage: 'Group deleted successfully',
       errorMessage: 'Failed to delete group',
@@ -138,7 +159,8 @@ class ExpenseProvider extends ChangeNotifier {
 
   Future<Balance> getGroupBalance(String groupId) async {
     try {
-      return await StorageRepository.calculateGroupBalance(groupId);
+      final groupTransactions = _transactions.where((t) => t.groupId == groupId).toList();
+      return _calculateTotalBalance(groupTransactions);
     } catch (e) {
       _lastError = ErrorHandler.createError(
         e,
@@ -174,6 +196,48 @@ class ExpenseProvider extends ChangeNotifier {
       _lastError = ErrorHandler.createError(e, message: 'Group not found');
       return null;
     }
+  }
+
+  /// Helper methods for mapping Supabase data to models
+  Group _mapToGroup(Map<String, dynamic> data) {
+    return Group(
+      id: data['id'] ?? '',
+      name: data['name'] ?? 'Unnamed Group',
+      color: Color(int.parse(data['color'] ?? 'FF6B7280', radix: 16)),
+      createdAt: DateTime.parse(data['created_at'] ?? DateTime.now().toIso8601String()),
+    );
+  }
+
+  Transaction _mapToTransaction(Map<String, dynamic> data, String groupId) {
+    return Transaction(
+      id: data['id'] ?? '',
+      groupId: groupId,
+      type: data['amount'] < 0 ? TransactionType.expense : TransactionType.income,
+      amount: (data['amount'] ?? 0.0).toDouble().abs(),
+      category: data['category'] ?? 'Other',
+      note: data['description'] ?? data['title'] ?? 'No description',
+      date: DateTime.parse(data['date'] ?? DateTime.now().toIso8601String()),
+      createdAt: DateTime.parse(data['created_at'] ?? DateTime.now().toIso8601String()),
+    );
+  }
+
+  /// Calculate total balance from transactions
+  Balance _calculateTotalBalance(List<Transaction> transactions) {
+    double totalExpenses = 0.0;
+    double totalIncome = 0.0;
+    
+    for (final transaction in transactions) {
+      if (transaction.type == TransactionType.expense) {
+        totalExpenses += transaction.amount;
+      } else {
+        totalIncome += transaction.amount;
+      }
+    }
+    
+    return Balance(
+      income: totalIncome,
+      expense: totalExpenses,
+    );
   }
 
   /// Clear last error

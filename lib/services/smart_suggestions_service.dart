@@ -2,13 +2,22 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../models/expense_group.dart';
 
+// Expense template model
+class ExpenseTemplate {
+  final String title;
+  final String description;
+  final ExpenseType type;
+
+  ExpenseTemplate(this.title, this.description, this.type);
+}
+
 class SmartSuggestionsService {
   static final SmartSuggestionsService _instance = SmartSuggestionsService._internal();
   factory SmartSuggestionsService() => _instance;
   SmartSuggestionsService._internal();
 
   // Backend API configuration
-  static const String _baseUrl = 'http://10.0.2.2:3000/api';
+  static const String _baseUrl = 'http://localhost:3000/api';
   
   static Map<String, String> get _headers => {
     'Content-Type': 'application/json',
@@ -16,179 +25,300 @@ class SmartSuggestionsService {
 
   // Cache for templates
   final Map<String, List<ExpenseTemplate>> _cachedTemplates = {};
-    'Food': [
-      ExpenseTemplate('Grocery Shopping', 'Weekly groceries', ExpenseType.shared),
-      ExpenseTemplate('Restaurant Dinner', 'Group dinner', ExpenseType.shared),
-      ExpenseTemplate('Coffee Run', 'Morning coffee', ExpenseType.specific),
-      ExpenseTemplate('Pizza Order', 'Pizza delivery', ExpenseType.shared),
-      ExpenseTemplate('Lunch Meeting', 'Business lunch', ExpenseType.specific),
-    ],
-    'Transportation': [
-      ExpenseTemplate('Uber Ride', 'Shared ride', ExpenseType.shared),
-      ExpenseTemplate('Gas Fill-up', 'Car fuel', ExpenseType.shared),
-      ExpenseTemplate('Parking Fee', 'Parking charges', ExpenseType.shared),
-      ExpenseTemplate('Bus Tickets', 'Public transport', ExpenseType.specific),
-      ExpenseTemplate('Flight Booking', 'Air travel', ExpenseType.specific),
-    ],
-    'Utilities': [
-      ExpenseTemplate('Electricity Bill', 'Monthly electricity', ExpenseType.shared),
-      ExpenseTemplate('Internet Bill', 'Monthly internet', ExpenseType.shared),
-      ExpenseTemplate('Water Bill', 'Monthly water', ExpenseType.shared),
-      ExpenseTemplate('Gas Bill', 'Monthly gas', ExpenseType.shared),
-    ],
-    'Entertainment': [
-      ExpenseTemplate('Movie Tickets', 'Cinema tickets', ExpenseType.shared),
-      ExpenseTemplate('Concert Tickets', 'Live music event', ExpenseType.specific),
-      ExpenseTemplate('Streaming Service', 'Monthly subscription', ExpenseType.shared),
-      ExpenseTemplate('Game Night', 'Board games & snacks', ExpenseType.shared),
-    ],
-    'Travel': [
-      ExpenseTemplate('Hotel Booking', 'Accommodation', ExpenseType.shared),
-      ExpenseTemplate('Car Rental', 'Rental vehicle', ExpenseType.shared),
-      ExpenseTemplate('Tour Guide', 'Guided tour', ExpenseType.shared),
-      ExpenseTemplate('Travel Insurance', 'Trip insurance', ExpenseType.specific),
-    ],
-    'Shopping': [
-      ExpenseTemplate('Household Items', 'Cleaning supplies, etc.', ExpenseType.shared),
-      ExpenseTemplate('Office Supplies', 'Work materials', ExpenseType.specific),
-      ExpenseTemplate('Party Supplies', 'Decorations & items', ExpenseType.shared),
-    ],
-  };
 
-  // Smart amount suggestions based on category and group size
-  final Map<String, AmountRange> _categoryAmountRanges = {
-    'Food': AmountRange(5, 200),
-    'Transportation': AmountRange(3, 150),
-    'Utilities': AmountRange(20, 300),
-    'Entertainment': AmountRange(10, 100),
-    'Travel': AmountRange(50, 1000),
-    'Shopping': AmountRange(10, 500),
-    'Healthcare': AmountRange(20, 500),
-    'Other': AmountRange(1, 1000),
-  };
-
-  List<ExpenseTemplate> getTemplatesForCategory(String category) {
-    return _categoryTemplates[category] ?? [];
+  /// Get expense templates from backend or cache
+  Future<List<ExpenseTemplate>> getTemplates([String? category]) async {
+    final cacheKey = category ?? 'all';
+    
+    if (_cachedTemplates.containsKey(cacheKey)) {
+      return _cachedTemplates[cacheKey]!;
+    }
+    
+    try {
+      final queryParams = category != null ? '?category=$category' : '';
+      final response = await http.get(
+        Uri.parse('$_baseUrl/smart-suggestions/templates$queryParams'),
+        headers: _headers,
+      );
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success']) {
+          final List<dynamic> templatesData = data['data'];
+          final templates = templatesData.map((template) {
+            return ExpenseTemplate(
+              template['title'] ?? '',
+              template['description'] ?? '',
+              ExpenseType.shared, // Default to shared
+            );
+          }).toList();
+          
+          _cachedTemplates[cacheKey] = templates;
+          return templates;
+        }
+      }
+      
+      // Fallback to local templates
+      return _getFallbackTemplates(category);
+    } catch (e) {
+      print('Error fetching templates: $e');
+      return _getFallbackTemplates(category);
+    }
   }
 
-  List<String> getSmartTitleSuggestions(String category, String partial) {
-    final templates = getTemplatesForCategory(category);
+  /// Get smart amount suggestion from backend
+  Future<Map<String, dynamic>?> getAmountSuggestion({
+    required String title,
+    String? category,
+    String? groupId,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/smart-suggestions/amount'),
+        headers: _headers,
+        body: jsonEncode({
+          'title': title,
+          if (category != null) 'category': category,
+          if (groupId != null) 'groupId': groupId,
+        }),
+      );
+      
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success']) {
+          return data['data'];
+        }
+      }
+      
+      return null;
+    } catch (e) {
+      print('Error getting amount suggestion: $e');
+      return null;
+    }
+  }
+
+  /// Detect category from expense title
+  String? detectCategory(String title) {
+    final titleLower = title.toLowerCase();
+    
+    // Food & Dining
+    if (_containsAny(titleLower, ['restaurant', 'food', 'lunch', 'dinner', 'breakfast', 'cafe', 'coffee', 'pizza', 'burger', 'grocery', 'supermarket'])) {
+      return 'Food';
+    }
+    
+    // Transportation
+    if (_containsAny(titleLower, ['uber', 'taxi', 'bus', 'train', 'flight', 'gas', 'petrol', 'parking', 'transport'])) {
+      return 'Transportation';
+    }
+    
+    // Entertainment
+    if (_containsAny(titleLower, ['movie', 'cinema', 'game', 'party', 'concert', 'music', 'festival', 'show'])) {
+      return 'Entertainment';
+    }
+    
+    // Travel
+    if (_containsAny(titleLower, ['hotel', 'booking', 'trip', 'vacation', 'travel', 'resort', 'airbnb'])) {
+      return 'Travel';
+    }
+    
+    // Utilities
+    if (_containsAny(titleLower, ['electricity', 'water', 'gas', 'internet', 'phone', 'bill', 'utility', 'wifi'])) {
+      return 'Utilities';
+    }
+    
+    // Shopping
+    if (_containsAny(titleLower, ['shopping', 'clothes', 'amazon', 'flipkart', 'store', 'mall', 'market'])) {
+      return 'Shopping';
+    }
+    
+    return null;
+  }
+
+  /// Check if text contains any of the keywords
+  bool _containsAny(String text, List<String> keywords) {
+    return keywords.any((keyword) => text.contains(keyword));
+  }
+
+  /// Fallback templates when backend is unavailable
+  List<ExpenseTemplate> _getFallbackTemplates(String? category) {
+    final allTemplates = [
+      ExpenseTemplate('Restaurant Dinner', 'Group dinner at restaurant', ExpenseType.shared),
+      ExpenseTemplate('Movie Night', 'Movie tickets and snacks', ExpenseType.shared),
+      ExpenseTemplate('Grocery Shopping', 'Weekly grocery shopping', ExpenseType.shared),
+      ExpenseTemplate('Uber Ride', 'Shared taxi fare', ExpenseType.shared),
+      ExpenseTemplate('Electricity Bill', 'Monthly electricity bill', ExpenseType.shared),
+      ExpenseTemplate('Coffee Run', 'Morning coffee', ExpenseType.specific),
+      ExpenseTemplate('Gas Fill-up', 'Car fuel expense', ExpenseType.shared),
+      ExpenseTemplate('Internet Bill', 'Monthly internet', ExpenseType.shared),
+      ExpenseTemplate('Pizza Order', 'Pizza delivery', ExpenseType.shared),
+      ExpenseTemplate('Parking Fee', 'Parking charges', ExpenseType.shared),
+    ];
+    
+    if (category == null) return allTemplates;
+    
+    // Filter by category (simple matching)
+    return allTemplates.where((template) {
+      final title = template.title.toLowerCase();
+      switch (category.toLowerCase()) {
+        case 'food':
+          return title.contains('restaurant') || title.contains('grocery') || title.contains('coffee') || title.contains('pizza');
+        case 'transportation':
+          return title.contains('uber') || title.contains('gas') || title.contains('parking');
+        case 'utilities':
+          return title.contains('electricity') || title.contains('internet');
+        case 'entertainment':
+          return title.contains('movie');
+        default:
+          return true;
+      }
+    }).toList();
+  }
+
+  /// Get smart suggestions for an expense
+  Future<ExpenseSuggestion> getSmartSuggestions(String title, [String? category]) async {
+    final detectedCategory = category ?? detectCategory(title);
+    final templates = await getTemplates(detectedCategory);
+    
+    // Get amount suggestion
+    final amountSuggestion = await getAmountSuggestion(
+      title: title,
+      category: detectedCategory,
+    );
+    
+    // Find matching template
+    final matchingTemplate = templates.firstWhere(
+      (template) => template.title.toLowerCase().contains(title.toLowerCase().split(' ').first),
+      orElse: () => templates.isNotEmpty ? templates.first : 
+                   ExpenseTemplate(title, 'Custom expense', ExpenseType.shared),
+    );
+    
+    return ExpenseSuggestion(
+      suggestedTitle: matchingTemplate.title,
+      suggestedCategory: detectedCategory ?? 'Other',
+      suggestedAmount: amountSuggestion?['suggestedAmount']?.toDouble() ?? 0.0,
+      suggestedType: matchingTemplate.type,
+      templates: templates.take(5).toList(),
+      amountRange: amountSuggestion != null ? 
+        AmountRange(
+          min: amountSuggestion['range']?['min']?.toDouble() ?? 0.0,
+          max: amountSuggestion['range']?['max']?.toDouble() ?? 0.0,
+          suggested: amountSuggestion['suggestedAmount']?.toDouble() ?? 0.0,
+        ) : null,
+    );
+  }
+
+  /// Get all available categories
+  List<String> getCategories() {
+    return ['Food', 'Transportation', 'Entertainment', 'Travel', 'Utilities', 'Shopping'];
+  }
+
+  /// Get category suggestions based on spending patterns
+  List<String> getPopularCategories() {
+    return ['Food', 'Transportation', 'Entertainment', 'Shopping', 'Utilities'];
+  }
+
+  /// Clear template cache
+  void clearCache() {
+    _cachedTemplates.clear();
+  }
+
+  // Legacy methods for backward compatibility
+  
+  /// Get smart title suggestions based on category and partial input
+  Future<List<String>> getSmartTitleSuggestions(String? category, String partialTitle) async {
+    final templates = await getTemplates(category);
     return templates
-        .where((template) => 
-            template.title.toLowerCase().contains(partial.toLowerCase()))
+        .where((template) => template.title.toLowerCase().contains(partialTitle.toLowerCase()))
         .map((template) => template.title)
+        .take(5)
         .toList();
   }
 
-  AmountRange getAmountRangeForCategory(String category) {
-    return _categoryAmountRanges[category] ?? AmountRange(1, 1000);
-  }
-
-  double getSuggestedAmount(String category, int groupSize) {
-    final range = getAmountRangeForCategory(category);
-    
-    // Smart amount calculation based on group size and category
-    switch (category) {
-      case 'Food':
-        return (15 * groupSize).clamp(range.min, range.max).toDouble();
-      case 'Transportation':
-        return (10 * groupSize).clamp(range.min, range.max).toDouble();
-      case 'Utilities':
-        return (30 + (10 * groupSize)).clamp(range.min, range.max).toDouble();
-      case 'Entertainment':
-        return (12 * groupSize).clamp(range.min, range.max).toDouble();
+  /// Get popular descriptions for a category
+  List<String> getPopularDescriptions(String? category) {
+    switch (category?.toLowerCase()) {
+      case 'food':
+        return ['Team lunch', 'Office catering', 'Restaurant dinner', 'Coffee meeting'];
+      case 'transportation':
+        return ['Taxi to office', 'Gas for trip', 'Parking fees', 'Public transport'];
+      case 'entertainment':
+        return ['Movie tickets', 'Team outing', 'Concert tickets', 'Gaming night'];
+      case 'travel':
+        return ['Hotel booking', 'Flight tickets', 'Vacation expenses', 'Business trip'];
+      case 'utilities':
+        return ['Monthly bill', 'Electricity', 'Internet', 'Phone bill'];
       default:
-        return ((range.min + range.max) / 2);
+        return ['Shared expense', 'Group purchase', 'Team activity', 'Office supplies'];
     }
   }
 
-  ExpenseType getSuggestedType(String category, String title) {
-    final lowerTitle = title.toLowerCase();
+  /// Get amount range suggestions for a category
+  AmountRange? getAmountRange(String? category) {
+    switch (category?.toLowerCase()) {
+      case 'food':
+        return AmountRange(min: 200, max: 2000, suggested: 500);
+      case 'transportation':
+        return AmountRange(min: 50, max: 1000, suggested: 200);
+      case 'entertainment':
+        return AmountRange(min: 300, max: 3000, suggested: 800);
+      case 'travel':
+        return AmountRange(min: 1000, max: 20000, suggested: 5000);
+      case 'utilities':
+        return AmountRange(min: 500, max: 5000, suggested: 1500);
+      default:
+        return AmountRange(min: 100, max: 5000, suggested: 500);
+    }
+  }
+
+  /// Get suggested expense type based on category and title
+  ExpenseType getSuggestedType(String? category, String title) {
+    final titleLower = title.toLowerCase();
     
-    // Smart type suggestions based on keywords
-    if (lowerTitle.contains('personal') || 
-        lowerTitle.contains('individual') ||
-        lowerTitle.contains('my ')) {
+    if (titleLower.contains('personal') || titleLower.contains('individual')) {
       return ExpenseType.personal;
     }
     
-    if (lowerTitle.contains('some of us') ||
-        lowerTitle.contains('few people') ||
-        lowerTitle.contains('select')) {
+    if (titleLower.contains('specific') || titleLower.contains('direct')) {
       return ExpenseType.specific;
     }
     
-    // Default to shared for most common categories
-    if (['Food', 'Utilities', 'Transportation'].contains(category)) {
-      return ExpenseType.shared;
-    }
-    
-    return ExpenseType.shared;
+    return ExpenseType.shared; // Default to shared
   }
 
-  List<String> getPopularDescriptions(String category) {
-    switch (category) {
-      case 'Food':
-        return [
-          'Weekly grocery shopping',
-          'Group dinner at restaurant',
-          'Office lunch order',
-          'Weekend BBQ supplies',
-          'Breakfast items',
-        ];
-      case 'Transportation':
-        return [
-          'Shared Uber ride',
-          'Gas for road trip',
-          'Parking at venue',
-          'Public transport passes',
-          'Airport shuttle',
-        ];
-      case 'Utilities':
-        return [
-          'Monthly electricity bill',
-          'Internet service charge',
-          'Water usage fee',
-          'Heating/cooling costs',
-        ];
-      default:
-        return [
-          'Shared expense for the group',
-          'Common purchase',
-          'Group activity cost',
-        ];
-    }
+  /// Get suggested amount based on category and group size
+  double getSuggestedAmount(String? category, int groupSize) {
+    final baseAmount = getAmountRange(category)?.suggested ?? 500;
+    
+    // Adjust based on group size
+    if (groupSize <= 2) return baseAmount * 0.7;
+    if (groupSize <= 4) return baseAmount;
+    if (groupSize <= 6) return baseAmount * 1.3;
+    return baseAmount * 1.5;
   }
-  
-  // Get smart amount suggestions based on category
-  AmountRange getAmountRange(String category) {
-    switch (category.toLowerCase()) {
-      case 'food':
-        return AmountRange.withSuggested(50, 500, 200);
-      case 'transportation':
-        return AmountRange.withSuggested(20, 200, 80);
-      case 'entertainment':
-        return AmountRange.withSuggested(100, 800, 300);
-      case 'shopping':
-        return AmountRange.withSuggested(200, 2000, 800);
-      case 'utilities':
-        return AmountRange.withSuggested(500, 3000, 1200);
-      case 'healthcare':
-        return AmountRange.withSuggested(300, 5000, 1500);
-      case 'travel':
-        return AmountRange.withSuggested(1000, 10000, 3000);
-      default:
-        return AmountRange.withSuggested(50, 1000, 300);
-    }
+
+  /// Get templates for a specific category
+  Future<List<ExpenseTemplate>> getTemplatesForCategory(String? category) async {
+    return await getTemplates(category);
   }
 }
 
-class ExpenseTemplate {
-  final String title;
-  final String description;
+// Data models for suggestions
+class ExpenseSuggestion {
+  final String suggestedTitle;
+  final String suggestedCategory;
+  final double suggestedAmount;
   final ExpenseType suggestedType;
+  final List<ExpenseTemplate> templates;
+  final AmountRange? amountRange;
 
-  ExpenseTemplate(this.title, this.description, this.suggestedType);
+  ExpenseSuggestion({
+    required this.suggestedTitle,
+    required this.suggestedCategory,
+    required this.suggestedAmount,
+    required this.suggestedType,
+    required this.templates,
+    this.amountRange,
+  });
 }
 
 class AmountRange {
@@ -196,7 +326,5 @@ class AmountRange {
   final double max;
   final double suggested;
 
-  AmountRange(this.min, this.max) : suggested = (min + max) / 2;
-
-  AmountRange.withSuggested(this.min, this.max, this.suggested);
+  AmountRange({required this.min, required this.max, required this.suggested});
 }

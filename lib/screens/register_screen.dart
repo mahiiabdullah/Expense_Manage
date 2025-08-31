@@ -99,7 +99,7 @@ class _RegisterScreenState extends State<RegisterScreen>
     } else {
       final error = authService.lastError;
       if (error != null) {
-        _showError(error.message);
+        _showError(error.toString());
       }
     }
   }

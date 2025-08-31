@@ -64,8 +64,11 @@ class _ProfileScreenState extends State<ProfileScreen>
     final user = authService.currentUser;
     
     if (user != null) {
-      _firstNameController.text = user.firstName;
-      _lastNameController.text = user.lastName;
+      // Get name from user metadata or split display name
+      final displayName = authService.displayName;
+      final nameParts = displayName.split(' ');
+      _firstNameController.text = nameParts.isNotEmpty ? nameParts[0] : '';
+      _lastNameController.text = nameParts.length > 1 ? nameParts.sublist(1).join(' ') : '';
     }
   }
 
@@ -88,7 +91,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else {
       final error = authService.lastError;
       if (error != null) {
-        _showError(error.message);
+        _showError(error.toString());
       }
     }
   }
@@ -128,7 +131,7 @@ class _ProfileScreenState extends State<ProfileScreen>
     } else {
       final error = authService.lastError;
       if (error != null) {
-        _showError(error.message);
+        _showError(error.toString());
       }
     }
   }

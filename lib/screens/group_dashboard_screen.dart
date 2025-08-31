@@ -161,7 +161,7 @@ class _GroupDashboardScreenState extends State<GroupDashboardScreen> {
   }
 
   Widget _buildGroupCard(ExpenseGroup group, GroupProvider groupProvider) {
-    final balance = groupProvider.getCurrentUserBalance(group.id);
+    final balance = groupProvider.getCurrentUserBalanceObject(group.id);
     
     return NeumorphicCard(
       child: InkWell(
@@ -480,7 +480,7 @@ class _CreateGroupDialogState extends State<_CreateGroupDialog> {
               await groupProvider.createGroup(
                 name: _nameController.text.trim(),
                 description: _descriptionController.text.trim(),
-                color: _selectedColor,
+                color: Color(int.parse(_selectedColor.replaceFirst('#', ''), radix: 16) | 0xFF000000),
               );
               
               if (mounted) {

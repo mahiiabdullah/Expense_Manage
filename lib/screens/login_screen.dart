@@ -456,6 +456,18 @@ class _LoginScreenState extends State<LoginScreen>
             ),
           ],
         ),
+        const SizedBox(height: 8),
+        // Config Status Button
+        TextButton.icon(
+          onPressed: () {
+            context.go('/config-status');
+          },
+          icon: const Icon(Icons.settings_ethernet),
+          label: const Text('Test Supabase Connection'),
+          style: TextButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.secondary,
+          ),
+        ),
       ],
     );
   }

@@ -1,100 +1,101 @@
 # 💰 Expense Tracker Flutter App
 
-A modern, feature-rich expense tracking application built with Flutter and Supabase backend. Perfect for individuals and groups to manage shared expenses, split bills, and track financial balances.
+A modern Flutter expense tracking app with group sharing and real-time sync.
 
 ## ✨ Features
-
-### 🏠 Core Functionality
-- **User Authentication** - Secure login/signup with email verification
-- **Group Management** - Create and manage expense groups with members
-- **Expense Tracking** - Add, edit, and categorize expenses with smart templates
-- **Smart Bill Splitting** - Automatic and custom expense splitting between group members
-- **Balance Calculations** - Real-time balance tracking between users
-- **Payment Tracking** - Mark expenses as paid/unpaid with payment history
-- **Notifications** - In-app notifications for expenses, payments, and group activities
-
-### 🔐 Security Features
-- **Row Level Security (RLS)** - Database-level access control
-- **Multi-Factor Authentication (MFA)** - TOTP, SMS, WebAuthn support
-- **Leaked Password Protection** - Prevents compromised passwords
-- **Secure Views & Functions** - Hardened database operations
-
-### 📱 User Experience
-- **Responsive Design** - Works seamlessly on mobile, tablet, and desktop
-- **Dark/Light Theme** - Automatic theme switching with system preferences
-- **Real-time Updates** - Live expense and balance updates across devices
-- **Smart Templates** - Expense suggestions based on usage patterns
-- **Interactive Charts** - Visual expense analytics with fl_chart
-
-## 🎯 Architecture
-
-- **Backend**: Supabase (PostgreSQL + Auth + Real-time)
-- **State Management**: Provider pattern for reactive state management
-- **Storage**: Supabase database with local caching
-- **Navigation**: Go Router for declarative routing
-- **UI Components**: Material Design 3 components with custom theming
-- **Authentication**: Supabase Auth with MFA support
+- User authentication & multi-factor security
+- Group expense management & bill splitting  
+- Real-time balance tracking
+- Interactive charts & analytics
+- Cross-platform (Web, Android, iOS)
 
 ## 🚀 Quick Start
 
-### Prerequisites
-- [Flutter SDK](https://flutter.dev/docs/get-started/install) (3.24.5 or higher)
-- [Git](https://git-scm.com/downloads)
-- A [Supabase](https://supabase.com) account (free tier available)
+**Try it live**: [https://your-app-url.vercel.app](https://your-app-url.vercel.app)
 
-### 1. Clone & Setup
+### Run Locally
 ```bash
 git clone https://github.com/yourusername/expense-tracker-flutter.git
 cd expense-tracker-flutter
 flutter pub get
-```
-
-### 2. Set Up Supabase Backend
-
-#### Create Supabase Project
-1. Go to [Supabase](https://supabase.com) and create a new project
-2. Note your Project URL and Anon Key from Settings → API
-
-#### Configure Database
-1. Go to SQL Editor in your Supabase dashboard
-2. Copy the contents of `supabase_schema.sql` and run it
-3. Copy the contents of `supabase_security_fix.sql` and run it
-
-#### Configure Authentication
-1. Go to Authentication → Settings in Supabase dashboard
-2. Enable email confirmations
-3. Enable leaked password protection
-4. Enable MFA options (TOTP recommended)
-
-### 3. Configure Environment
-
-Update `lib/services/supabase_service.dart` with your credentials:
-```dart
-class SupabaseService {
-  static const String supabaseUrl = 'YOUR_SUPABASE_URL';
-  static const String supabaseAnonKey = 'YOUR_SUPABASE_ANON_KEY';
-  // ... rest of the configuration
-}
-```
-
-### 4. Run the App
-
-#### Web Development:
-```bash
 flutter run -d web-server --web-port 3000
 ```
 
-#### Mobile Development:
-```bash
-flutter run    # Auto-detects connected device
+### Setup Your Own Instance
+1. Create free [Supabase](https://supabase.com) account
+2. Run `supabase_schema.sql` in SQL Editor  
+3. Update `lib/config/app_config.dart` with your credentials
+4. Deploy to [Vercel](https://vercel.com) or [Netlify](https://netlify.com)
+
+## 🛠️ Tech Stack
+- **Frontend**: Flutter with Provider
+- **Backend**: Supabase (PostgreSQL)
+- **Auth**: Multi-factor authentication  
+- **Deployment**: Web, Android, iOS
+
+Built with ❤️ using Flutter & Supabase
+
+## Features
+
+- ✅ **Dashboard**: Overview of income, expenses, and net balance
+- ✅ **Add Transactions**: Easy form to add income/expense transactions  
+- ✅ **Transaction Management**: View, edit, and delete transactions
+- ✅ **Group Management**: Organize transactions into customizable groups
+- ✅ **Local Storage**: Data persisted using SQLite database
+- ✅ **Modern UI**: Material Design 3 with light/dark theme support
+- ✅ **Navigation**: Bottom navigation with proper routing
+- ✅ **Charts & Analytics**: Interactive charts for expense visualization
+- ✅ **Category Icons**: Smart category-specific icons and suggestions
+- ✅ **Advanced Sorting**: Multi-criteria sorting and filtering
+- ✅ **Swipe Gestures**: Intuitive swipe-to-delete functionality
+
+## Architecture
+
+- **State Management**: Provider pattern for reactive state management
+- **Storage**: SharedPreferences for local data persistence
+- **Navigation**: Go Router for declarative routing
+- **UI Components**: Material Design 3 components
+- **Theme**: Custom theming with consistent colors
+
+## Project Structure
+
+```
+lib/
+├── main.dart                 # App entry point with routing
+├── models/                   # Data models
+│   ├── transaction.dart      # Transaction model
+│   ├── group.dart           # Group model
+│   └── balance.dart         # Balance calculation model
+├── providers/               # State management
+│   └── expense_provider.dart # Main app state provider
+├── screens/                 # UI screens
+│   ├── dashboard_screen.dart    # Dashboard overview
+│   ├── add_transaction_screen.dart # Add new transactions
+│   ├── transactions_screen.dart    # Transaction list
+│   ├── groups_screen.dart          # Group management
+│   └── reports_screen.dart         # Reports (placeholder)
+├── services/                # Business logic
+│   └── database_service.dart # SQLite database operations
+├── theme/                   # App theming
+│   └── app_theme.dart      # Theme configuration
+├── utils/                   # Utilities
+│   └── app_utils.dart      # Helper functions
+└── widgets/                 # Reusable widgets
+    ├── app_layout.dart     # Common layout wrapper
+    └── bottom_navigation.dart # Bottom navigation bar
 ```
 
-#### Production Build:
-```bash
-flutter build web          # Web
-flutter build apk          # Android
-flutter build ios          # iOS (macOS only)
-```
+## Getting Started
+
+1. **Install Flutter**: Make sure Flutter SDK is installed and configured
+2. **Install Dependencies**:
+   ```bash
+   flutter pub get
+   ```
+3. **Run the App**:
+   ```bash
+   flutter run
+   ```
 
 ## Dependencies
 
